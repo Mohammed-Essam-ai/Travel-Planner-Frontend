@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import "./styles.css";
 import App from "./App";
 import { AuthProvider } from "./hooks/useAuth";
+import { FavoritesProvider } from "./hooks/useFavorites";
 import { ToastProvider } from "./components/common/Toast";
 
 createRoot(document.getElementById("root")).render(
@@ -11,7 +12,9 @@ createRoot(document.getElementById("root")).render(
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <App />
+          <FavoritesProvider>
+            <App />
+          </FavoritesProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>

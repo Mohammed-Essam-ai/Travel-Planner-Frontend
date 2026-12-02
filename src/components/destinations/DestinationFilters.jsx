@@ -1,8 +1,7 @@
 import { Search } from "lucide-react";
 import { Chip } from "../common/Common";
-import { categories } from "../../data/destinations";
 
-export default function DestinationFilters({ query, setQuery, category, setCategory, sort, setSort }) {
+export default function DestinationFilters({ query, setQuery, category, setCategory, categories, sort, setSort }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row">
