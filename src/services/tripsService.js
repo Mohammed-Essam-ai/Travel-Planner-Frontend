@@ -6,7 +6,6 @@ const KEY = "tripmate:trips";
 const load = () => read(KEY, []);
 
 export const getTrips = async () => load();
-export const getTripById = async (id) => load().find((t) => t.id === id) || null;
 export const createTrip = async (trip) => {
   const created = { id: `t${Date.now()}`, status: "upcoming", notes: "", createdAt: new Date().toISOString(), ...trip };
   write(KEY, [created, ...load()]);

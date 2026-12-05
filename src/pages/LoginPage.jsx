@@ -1,18 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import Field from "../components/forms/Field";
 import { useAuth } from "../hooks/useAuth";
-import { useToast } from "../components/common/Toast";
+import { useToast } from "../hooks/useToast";
 
 export default function LoginPage() {
-  const { signIn } = useAuth();
+  const { signIn, loading, error, clearError } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const loc = useLocation();
   const [form, setForm] = useState({ username: "", password: "", remember: true });
   const [errors, setErrors] = useState({});
-  const [loading, setLoading] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+
+  useEffect(() => clearError, [clearError]); // don't leak a sign-in error to the next screen
 
   const submit = async (e) => {
     e.preventDefault();
@@ -21,10 +22,8 @@ export default function LoginPage() {
     if (!form.password) err.password = "Enter your password";
     setErrors(err);
     if (Object.keys(err).length) return;
-    setLoading(true);
     try { await signIn({ ...form, username: form.username.trim() }); toast("Welcome back!"); navigate(loc.state?.from || "/", { replace: true }); }
-    catch (ex) { setErrors({ form: ex.status === 401 ? "Invalid username or password." : ex.message }); }
-    setLoading(false);
+    catch { /* the message is exposed by AuthContext as `error` */ }
   };
   const soon = (n) => toast(`${n} sign-in isn't available yet`, "info");
 
@@ -37,7 +36,7 @@ export default function LoginPage() {
       <Field label="Username" error={errors.username}><input className="input" placeholder="your username" value={form.username} onChange={set("username")} autoComplete="username" /></Field>
       <Field label="Password" error={errors.password}><input type="password" className="input" placeholder="Enter your password" value={form.password} onChange={set("password")} autoComplete="current-password" /></Field>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.remember} onChange={set("remember")} className="h-5 w-5" /> Remember me</label>
-      {errors.form && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{errors.form}</p>}
+      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
       <button disabled={loading} className="btn-primary w-full !rounded-full !py-4 text-lg">{loading ? "Signing in…" : "Login"}</button>
       <p className="text-center text-lg">or continue with</p>
       <div className="grid grid-cols-2 gap-4">

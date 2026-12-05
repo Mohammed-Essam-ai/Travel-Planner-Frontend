@@ -1,29 +1,25 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
-import { useAuth } from "../hooks/useAuth";
 import Field from "../components/forms/Field";
 import { Spinner } from "../components/common/Common";
-import { useToast } from "../components/common/Toast";
-import { getProfile, updateProfile, updateAccount } from "../services/userService";
-import { fieldErrors } from "../services/apiClient";
+import PageContainer from "../components/common/PageContainer";
+import { useAuth } from "../hooks/useAuth";
+import { useUser } from "../hooks/useUser";
+import { useToast } from "../hooks/useToast";
 
 export default function ProfilePage() {
-  const { user, setEmail: setUserEmail, signOut } = useAuth();
+  const { signOut } = useAuth();
+  const { username, initial, email, profile, profileLoading, profileError, loadProfile, saveProfile, updateAccount } = useUser();
   const toast = useToast();
   const navigate = useNavigate();
-  const [account, setAccount] = useState({ email: user.email || "", password: "" });
-  const [profile, setProfile] = useState({ bio: "", phone: "" });
-  const [loading, setLoading] = useState(true);
-  const [profileNote, setProfileNote] = useState("");
+  const [account, setAccount] = useState({ email, password: "" });
+  const [form, setForm] = useState({ bio: "", phone: "" });
   const [accErr, setAccErr] = useState({});
   const [proErr, setProErr] = useState("");
 
-  useEffect(() => {
-    getProfile().then((p) => setProfile({ bio: p?.bio || "", phone: p?.phone || "" }))
-      .catch(() => setProfileNote("We couldn't load your profile details yet. You can still fill them in and save."))
-      .finally(() => setLoading(false));
-  }, []);
+  useEffect(() => { loadProfile(); }, [loadProfile]);
+  useEffect(() => { if (profile) setForm(profile); }, [profile]);
 
   const saveAccount = async (e) => {
     e.preventDefault();
@@ -33,20 +29,20 @@ export default function ProfilePage() {
     if (!Object.keys(body).length && !Object.keys(err).length) err.email = "Change your email or password first";
     setAccErr(err);
     if (Object.keys(err).length) return;
-    try { const d = await updateAccount(body); if (d?.email) setUserEmail(d.email); setAccount((a) => ({ ...a, password: "" })); toast("Account updated"); }
-    catch (ex) { const fe = fieldErrors(ex); setAccErr(Object.keys(fe).length ? fe : { email: ex.message }); }
+    try { await updateAccount(body); setAccount((a) => ({ ...a, password: "" })); toast("Account updated"); }
+    catch (ex) { setAccErr(Object.keys(ex.fields || {}).length ? ex.fields : { email: ex.message }); }
   };
-  const saveProfile = async (e) => {
+  const submitProfile = async (e) => {
     e.preventDefault(); setProErr("");
-    try { await updateProfile({ bio: profile.bio, phone: profile.phone }); toast("Profile saved"); }
+    try { await saveProfile(form); toast("Profile saved"); }
     catch (ex) { setProErr(ex.message); toast("Couldn't save profile", "error"); }
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <PageContainer size="narrow">
       <header className="flex items-center gap-4">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-indigo text-2xl font-bold text-white">{user.username[0].toUpperCase()}</div>
-        <div><h1 className="text-3xl font-bold text-brand-ink">Settings</h1><p className="text-slate-500">Signed in as <strong>{user.username}</strong></p></div>
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-indigo text-2xl font-bold text-white">{initial}</div>
+        <div><h1 className="text-3xl font-bold text-brand-ink sm:text-4xl">Settings</h1><p className="text-slate-600">Signed in as <strong>{username}</strong></p></div>
       </header>
 
       <form onSubmit={saveAccount} noValidate className="space-y-5 rounded-3xl bg-white p-6 shadow-card">
@@ -56,18 +52,18 @@ export default function ProfilePage() {
         <button className="btn-primary w-full sm:w-auto">Update account</button>
       </form>
 
-      <form onSubmit={saveProfile} noValidate className="space-y-5 rounded-3xl bg-white p-6 shadow-card">
+      <form onSubmit={submitProfile} noValidate className="space-y-5 rounded-3xl bg-white p-6 shadow-card">
         <h2 className="text-xl font-bold text-brand-deep">Profile</h2>
-        {loading ? <Spinner /> : <>
-          {profileNote && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{profileNote}</p>}
-          <Field label="Bio"><textarea rows={3} className="w-full rounded-2xl bg-brand-pale p-4 outline-none focus:ring-2 focus:ring-brand-blue" value={profile.bio} onChange={(e) => setProfile({ ...profile, bio: e.target.value })} placeholder="Tell us about your travel style" /></Field>
-          <Field label="Phone"><input type="tel" className="input" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} placeholder="+201001234567" /></Field>
+        {profileLoading && !profile ? <Spinner /> : <>
+          {profileError && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">We couldn't load your profile details yet. You can still fill them in and save.</p>}
+          <Field label="Bio"><textarea rows={3} className="w-full rounded-2xl bg-brand-pale p-4 outline-none focus:ring-2 focus:ring-brand-blue" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="Tell us about your travel style" /></Field>
+          <Field label="Phone"><input type="tel" className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+201001234567" /></Field>
           {proErr && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{proErr}</p>}
           <button className="btn-primary w-full sm:w-auto">Save profile</button>
         </>}
       </form>
 
       <button type="button" onClick={() => { signOut(); navigate("/login"); }} className="btn-ghost w-full sm:w-auto"><LogOut size={16} /> Log out</button>
-    </div>
+    </PageContainer>
   );
 }

@@ -2,10 +2,15 @@ import { getTokens, updateAccess, clearTokens } from "../utils/tokens";
 
 const PROD_URL = "https://travel-planner-backend-production-50620c95.up.railway.app";
 export const API_BASE = (import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "/api" : PROD_URL)).replace(/\/$/, "");
-export const UNAUTHORIZED_EVENT = "tripmate:unauthorized";
+
+// {field: "message"} for per-field form errors in DRF-style bodies.
+const fieldsFrom = (data) =>
+  data && typeof data === "object" && !data.detail
+    ? Object.fromEntries(Object.entries(data).map(([k, v]) => [k, [].concat(v).join(" ")]))
+    : {};
 
 export class ApiError extends Error {
-  constructor(message, status = 0, data = null) { super(message); this.status = status; this.data = data; }
+  constructor(message, status = 0, data = null) { super(message); this.status = status; this.data = data; this.fields = fieldsFrom(data); }
 }
 
 // Turn DRF error bodies ({detail} or {field:[msgs]}) into one readable string.
@@ -16,12 +21,6 @@ export function extractMessage(data, status) {
   const parts = Object.entries(data).map(([k, v]) => `${k}: ${[].concat(v).join(" ")}`);
   return parts.join(" · ") || `Request failed (${status}).`;
 }
-// {field: "message"} for per-field form errors.
-export const fieldErrors = (err) =>
-  err?.data && typeof err.data === "object" && !err.data.detail
-    ? Object.fromEntries(Object.entries(err.data).map(([k, v]) => [k, [].concat(v).join(" ")]))
-    : {};
-
 let refreshing = null;
 async function refreshAccess() {
   const tokens = getTokens();
@@ -51,7 +50,7 @@ export async function request(path, { method = "GET", body, auth = false, _retri
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
 
   if (!res.ok) {
-    if (res.status === 401 && auth) { clearTokens(); window.dispatchEvent(new Event(UNAUTHORIZED_EVENT)); }
+    if (res.status === 401 && auth) clearTokens(); // AuthContext observes the token store and signs the user out
     throw new ApiError(extractMessage(data, res.status), res.status, data);
   }
   return data;

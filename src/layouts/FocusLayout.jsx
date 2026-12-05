@@ -1,16 +1,14 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
-import TopNav from "../components/navbar/TopNav";
-import { useAuth } from "../hooks/useAuth";
+import { Outlet } from "react-router-dom";
+import Navbar from "../components/navbar/Navbar";
+import Footer from "../components/footer/Footer";
 
-// Sidebar-less layout used by the "Top destinations" and trip-plan (pg 2) screens.
+// Sidebar-less shell for "Top destinations" and "Your Trip": transparent Navbar (with Back), body, footer.
 export default function FocusLayout() {
-  const { user } = useAuth();
-  const loc = useLocation();
-  if (!user) return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
   return (
-    <div className="focus-bg min-h-screen">
-      <TopNav />
-      <main className="px-4 pb-10 sm:px-8 lg:px-[25px]"><Outlet /></main>
+    <div className="app-bg flex min-h-screen flex-col">
+      <Navbar tone="transparent" back />
+      <main className="flex-1 px-4 pb-10 sm:px-8 lg:px-10"><Outlet /></main>
+      <Footer />
     </div>
   );
 }

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Heart, Star, MapPin, Globe2, Wand2 } from "lucide-react";
-import { getPlaceById } from "../services/placesService";
-import { SmartImage, Spinner, ErrorState, EmptyState } from "../components/common/Common";
-import useFavorites from "../hooks/useFavorites";
-import useOptions from "../hooks/useOptions";
+import { SmartImage, EmptyState } from "../components/common/Common";
+import AsyncContent from "../components/common/AsyncContent";
+import PageContainer from "../components/common/PageContainer";
+import { useFavorites } from "../hooks/useFavorites";
+import { useOptions } from "../hooks/useOptions";
+import { usePlace } from "../hooks/usePlaces";
 import { imageFor } from "../utils/places";
 import { gradientFor } from "../utils/trip";
 
@@ -13,26 +14,24 @@ export default function DestinationDetailPage() {
   const navigate = useNavigate();
   const fav = useFavorites();
   const { interestById } = useOptions();
-  const [place, setPlace] = useState(null);
-  const [state, setState] = useState("loading");
-  const [error, setError] = useState("");
+  const { place: p, loading, error, status, reload } = usePlace(id);
 
-  const load = () => {
-    setState("loading");
-    getPlaceById(id).then((p) => { setPlace(p); setState("ok"); }).catch((e) => { setError(e.message); setState(e.status === 404 ? "missing" : "error"); });
-  };
-  useEffect(load, [id]);
+  const notFound = status === 404;
+  return (
+    <PageContainer size="medium">
+      <AsyncContent loading={loading} error={notFound ? "" : error} onRetry={reload} isEmpty={notFound || !p}
+        empty={<EmptyState title="Destination not found" text="It may have been removed." action={<Link to="/explore" className="btn-primary">Back to Explore</Link>} />}>
+        {p && <Detail p={p} fav={fav} navigate={navigate} interestById={interestById} />}
+      </AsyncContent>
+    </PageContainer>
+  );
+}
 
-  if (state === "loading") return <Spinner />;
-  if (state === "error") return <ErrorState message={error || "Couldn't load this destination."} onRetry={load} />;
-  if (state === "missing") return <EmptyState title="Destination not found" text="It may have been removed." action={<Link to="/explore" className="btn-primary">Back to Explore</Link>} />;
-
-  const p = place;
+function Detail({ p, fav, navigate, interestById }) {
   const tags = (p.interests || []).map((i) => interestById[i]).filter(Boolean);
   const where = [p.address, p.city, p.region, p.country].filter(Boolean).join(", ");
-
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <SmartImage src={imageFor(p.id)} gradient={gradientFor(p.name)} alt={p.name} className="h-64 rounded-t-[30px] sm:h-96">
         <button onClick={() => navigate(-1)} aria-label="Back" className="absolute left-4 top-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#183057]/80 text-white"><ArrowLeft /></button>
         <button onClick={() => fav.toggle(p.id, p.name)} aria-label={fav.isFavorite(p.id) ? "Remove from favourites" : "Add to favourites"} aria-pressed={fav.isFavorite(p.id)} className="absolute right-4 top-4 flex h-12 w-12 items-center justify-center rounded-full bg-white/60"><Heart className={fav.isFavorite(p.id) ? "fill-pink-500 text-pink-500" : "text-white"} /></button>

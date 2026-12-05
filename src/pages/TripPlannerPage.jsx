@@ -1,14 +1,13 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Wand2, ArrowRight, Loader2, Globe2, Car, Cloud, BadgeDollarSign } from "lucide-react";
+import { Wand2, ArrowRight, Loader2, Globe2, ChevronDown, Car, Cloud, BadgeDollarSign } from "lucide-react";
 import Sparkle from "../components/common/Sparkle";
 import PrefButton from "../components/forms/PrefButton";
 import { InterestTile, MoreTile } from "../components/forms/InterestTile";
 import { tripTypeIcon, transportIcon } from "../components/forms/preferenceVisuals";
-import useOptions from "../hooks/useOptions";
-import { getRecommendations } from "../services/recommendationsService";
-import { useToast } from "../components/common/Toast";
-import { rememberImages, fromSelected } from "../utils/places";
+import { useOptions } from "../hooks/useOptions";
+import { useRecommendations } from "../hooks/useRecommendations";
+import { useToast } from "../hooks/useToast";
 
 const budgetHint = { low: "($-$$)", medium: "($$$)", high: "($$$$)" };
 const Section = ({ icon: Icon, children, note }) => (
@@ -21,33 +20,30 @@ export default function TripPlannerPage() {
   const { state } = useLocation();
   const toast = useToast();
   const options = useOptions();
+  const { generate, loading: busy, error: formError, clearError } = useRecommendations();
   const [f, setF] = useState({ country: state?.country || "Egypt", tripType: "Family", interest: "", transportation: "Plane", budget: "Medium" });
   const [more, setMore] = useState(false);
   const [errors, setErrors] = useState({});
-  const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
+  useEffect(() => clearError, [clearError]);
   const visible = more ? options.interests : options.interests.slice(0, 4);
+  // Countries from GET /countries/. A preselected country (e.g. from a place page) that isn't in the list is kept as an option.
+  const countryOptions = useMemo(
+    () => (!f.country || options.countries.some((c) => c.value === f.country) ? options.countries : [{ value: f.country, label: f.country }, ...options.countries]),
+    [options.countries, f.country]
+  );
 
   const submit = async (e) => {
     e.preventDefault();
     const err = {};
-    if (f.country.trim().length < 2) err.country = "Enter a country";
+    if (!f.country) err.country = "Choose a country";
     if (!f.interest) err.interest = "Pick one interest to continue";
     setErrors(err);
     if (Object.keys(err).length) { toast("Please complete the highlighted fields", "error"); return; }
-    setBusy(true);
     // Budget is optional in the design; the API's default is Medium.
-    const request = { country: f.country.trim(), interests: f.interest, transportation: f.transportation, budget_level: f.budget || "Medium", trip_type: f.tripType.toLowerCase() };
-    try {
-      const plans = await getRecommendations(request);
-      plans.forEach((p) => rememberImages((p.selected_places || []).map(fromSelected)));
-      sessionStorage.setItem("tripmate:recommendations", JSON.stringify({ request, plans }));
-      navigate("/recommendations", { state: { request, plans } });
-    } catch (ex) {
-      setErrors({ form: ex.message });
-      toast("Couldn't get recommendations", "error");
-    }
-    setBusy(false);
+    const request = { country: f.country, interests: f.interest, transportation: f.transportation, budget_level: f.budget || "Medium", trip_type: f.tripType.toLowerCase() };
+    try { await generate(request); navigate("/recommendations"); }
+    catch { toast("Couldn't get recommendations", "error"); } // message is shown from context state below
   };
 
   return (
@@ -69,8 +65,19 @@ export default function TripPlannerPage() {
 
         <div className="mt-6">
           <Section icon={Globe2}>Country</Section>
-          <input value={f.country} onChange={(e) => set("country", e.target.value)} placeholder="Egypt" aria-label="Country" autoComplete="country-name"
-            className={`min-h-[52px] w-full rounded-xl border bg-white px-4 text-lg text-[#114e84] outline-none focus:ring-2 focus:ring-[#528ded] ${errors.country ? "border-red-400" : "border-[#e6e5f4]"}`} />
+          <div className="relative">
+            <Globe2 size={20} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#528ded]" />
+            <select value={f.country} onChange={(e) => set("country", e.target.value)} aria-label="Country" disabled={options.countriesLoading}
+              className={`min-h-[52px] w-full appearance-none rounded-xl border bg-white py-3 pl-12 pr-11 text-lg text-[#114e84] outline-none focus:ring-2 focus:ring-[#528ded] disabled:opacity-70 ${errors.country ? "border-red-400" : "border-[#e6e5f4]"}`}>
+              {options.countriesLoading && <option value={f.country}>Loading countries…</option>}
+              {!options.countriesLoading && !f.country && <option value="" disabled>Select a country</option>}
+              {!options.countriesLoading && countryOptions.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+            {options.countriesLoading ? <Loader2 size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 animate-spin text-slate-400" /> : <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" />}
+          </div>
+          {options.countriesError && !options.countriesLoading && (
+            <p className="mt-1 text-sm text-amber-700">Couldn&rsquo;t load the full country list. <button type="button" onClick={options.reloadCountries} className="font-semibold underline">Try again</button></p>
+          )}
           {errors.country && <p className="mt-1 text-sm text-red-600" role="alert">{errors.country}</p>}
         </div>
 
@@ -103,7 +110,7 @@ export default function TripPlannerPage() {
           </div>
         </div>
 
-        {errors.form && <p className="mt-6 rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">{errors.form}</p>}
+        {formError && <p className="mt-6 rounded-xl bg-red-50 p-3 text-sm text-red-700" role="alert">{formError}</p>}
         <button disabled={busy} className="mt-10 flex min-h-[69px] w-full items-center justify-between rounded-xl bg-[#4339c0] px-6 text-2xl font-semibold text-white shadow-soft transition hover:bg-[#2022b0] disabled:opacity-70 xl:px-[56px]">
           {busy ? <span className="mx-auto flex items-center gap-3"><Loader2 className="animate-spin" /> Building your trip…</span> : <><Wand2 size={26} strokeWidth={1.6} /><span>Get Recommendations</span><ArrowRight size={26} /></>}
         </button>

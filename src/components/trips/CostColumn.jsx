@@ -21,31 +21,31 @@ function Island() {
 export default function CostColumn({ trip }) {
   const total = Number(trip.cost) || 0;
   return (
-    <div className="grid gap-[11px] lg:grid-rows-3">
-      <section className="shadow-fig flex min-h-[220px] flex-col rounded-[30px] bg-[#d9e6fb] p-6 lg:min-h-0 lg:p-[6.5%]">
+    <div className="grid min-h-0 gap-[11px] md:grid-cols-2 lg:h-full lg:grid-cols-1 lg:grid-rows-3">
+      <section className="shadow-fig flex min-h-0 flex-col overflow-hidden rounded-[30px] bg-[#d9e6fb] p-5 lg:p-[clamp(14px,1.7vw,24px)]">
         <div className="flex items-center gap-4">
           <span className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-[20px] bg-[#ffe8a3]"><Wallet size={34} className="text-[#8a4b0f]" /></span>
           <h2 className="t-28 font-bold text-[#224a8a]">Estimated Cost</h2>
         </div>
-        <div className="my-auto pl-2 pt-4 text-[#224a8a] lg:pl-[18%]">
+        <div className="my-auto py-4 pl-2 text-[#224a8a] lg:pl-[18%]">
           <p className="t-32 font-extrabold leading-[1.2]">{formatEGP(total)}</p>
           <p className="t-22">for a {String(trip.tripType).toLowerCase()} trip</p>
         </div>
       </section>
 
-      <section className="shadow-fig rounded-[30px] bg-[rgba(217,230,251,0.25)] p-6 lg:p-[7%]">
-        <ul className="flex h-full flex-col justify-around gap-3 text-[#224a8a]">
+      <section className="shadow-fig flex min-h-0 flex-col overflow-hidden rounded-[30px] bg-[rgba(217,230,251,0.45)] p-5 lg:p-[clamp(14px,1.7vw,24px)]">
+        <ul className="flex min-h-0 flex-1 flex-col justify-between gap-3 text-[#224a8a]">
           {split.map(([label, ratio, Icon]) => (
             <li key={label} className="t-28 flex items-center justify-between gap-3 font-medium">
               <span className="flex min-w-0 items-center gap-2"><Icon className="h-6 w-6 shrink-0 text-[#2f6fd0]" strokeWidth={1.7} />{label === "Hotel" ? `Hotel(${trip.days} night)` : label}</span>
-              <span className="shrink-0">{formatEGP(Math.round(total * ratio))}</span>
+              <span className="shrink-0 tabular-nums">{formatEGP(Math.round(total * ratio))}</span>
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-[#224a8a]/70">Approximate split of the estimated total.</p>
+        <p className="mt-3 shrink-0 text-xs text-[#224a8a]/70">Approximate split of the estimated total.</p>
       </section>
 
-      <section className="shadow-fig relative min-h-[220px] overflow-hidden rounded-[30px] bg-gradient-to-b from-[#bfe3fb] via-[#e3f2fd] to-[#f7fbff] p-6 lg:min-h-0 lg:p-[7%]">
+      <section className="shadow-fig relative min-h-[170px] overflow-hidden rounded-[30px] bg-gradient-to-b from-[#bfe3fb] via-[#e3f2fd] to-[#f7fbff] p-5 md:col-span-2 lg:col-span-1 lg:min-h-0 lg:p-[clamp(14px,1.7vw,24px)]">
         <Island />
         <div className="relative z-10 text-[#183057]">
           <Lightbulb className="mb-1 h-9 w-9 fill-amber-300 text-amber-500" />

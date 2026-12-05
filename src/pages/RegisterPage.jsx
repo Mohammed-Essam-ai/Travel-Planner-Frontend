@@ -1,18 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Field from "../components/forms/Field";
 import { useAuth } from "../hooks/useAuth";
-import { useToast } from "../components/common/Toast";
-import { fieldErrors } from "../services/apiClient";
+import { useToast } from "../hooks/useToast";
 
 export default function RegisterPage() {
-  const { signUp } = useAuth();
+  const { signUp, loading, error, clearError } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [f, setF] = useState({ username: "", email: "", password: "", confirm: "", agree: false });
   const [errors, setErrors] = useState({});
-  const [loading, setLoading] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+
+  useEffect(() => clearError, [clearError]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -24,11 +24,10 @@ export default function RegisterPage() {
     if (!f.agree) err.agree = "Please accept the terms";
     setErrors(err);
     if (Object.keys(err).length) return;
-    setLoading(true);
     try { await signUp({ username: f.username.trim(), email: f.email.trim(), password: f.password }); toast("Account created. Let's plan!"); navigate("/", { replace: true }); }
-    catch (ex) { const fe = fieldErrors(ex); setErrors(Object.keys(fe).length ? fe : { form: ex.message }); }
-    setLoading(false);
+    catch (ex) { setErrors(ex.fields || {}); } // per-field messages from the API; general message comes from AuthContext
   };
+  const showGeneral = error && Object.keys(errors).length === 0;
 
   return (
     <form onSubmit={submit} noValidate className="space-y-4">
@@ -44,7 +43,7 @@ export default function RegisterPage() {
         <label className="flex items-center gap-3"><input type="checkbox" checked={f.agree} onChange={set("agree")} className="h-5 w-5" /> I agree to the Terms and privacy policy</label>
         {errors.agree && <span className="text-sm text-red-600" role="alert">{errors.agree}</span>}
       </div>
-      {errors.form && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{errors.form}</p>}
+      {showGeneral && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700" role="alert">{error}</p>}
       <button disabled={loading} className="btn-primary w-full !rounded-full !py-4 text-lg">{loading ? "Creating…" : "Create account"}</button>
       <p className="text-center">Already have an account? <Link to="/login" className="text-brand-blue underline">Login</Link></p>
     </form>

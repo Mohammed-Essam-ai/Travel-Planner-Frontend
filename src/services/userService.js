@@ -22,7 +22,8 @@ export async function login({ username, password, remember = true }) {
   write(USER_KEY, user);
   return user;
 }
-export const logout = () => { clearTokens(); localStorage.removeItem(USER_KEY); };
+export const clearStoredUser = () => localStorage.removeItem(USER_KEY);
+export const logout = () => { clearTokens(); clearStoredUser(); };
 
 // PUT /users/user/update/ (partial) -> { email }
 export async function updateAccount(patch) {

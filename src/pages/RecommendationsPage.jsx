@@ -1,19 +1,20 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Star, Pencil, SearchX, Sparkles, Save, CheckCircle2, ArrowRight } from "lucide-react";
 import DestinationCard from "../components/destinations/DestinationCard";
 import { EmptyState } from "../components/common/Common";
-import useFavorites from "../hooks/useFavorites";
-import useTrips from "../hooks/useTrips";
-import { useToast } from "../components/common/Toast";
+import PageContainer from "../components/common/PageContainer";
+import PageHeader from "../components/common/PageHeader";
+import { useFavorites } from "../hooks/useFavorites";
+import { useTrips } from "../hooks/useTrips";
+import { useRecommendations } from "../hooks/useRecommendations";
+import { useToast } from "../hooks/useToast";
 import { fromSelected } from "../utils/places";
 import { formatEGP, planToTrip } from "../utils/trip";
 
-const readStored = () => { try { return JSON.parse(sessionStorage.getItem("tripmate:recommendations") || "null"); } catch { return null; } };
-
 function PlanSection({ plan, index, total }) {
   const fav = useFavorites();
-  const { add } = useTrips();
+  const { addTrip } = useTrips();
   const toast = useToast();
   const navigate = useNavigate();
   const [saved, setSaved] = useState(null);
@@ -21,7 +22,7 @@ function PlanSection({ plan, index, total }) {
 
   const save = async () => {
     if (saved) return navigate(`/trips/${saved}`);
-    const t = await add(planToTrip(plan));
+    const t = await addTrip(planToTrip(plan));
     setSaved(t.id); toast("Trip saved to My Trips");
   };
 
@@ -48,22 +49,18 @@ function PlanSection({ plan, index, total }) {
 
 // "Top destinations" frame: heading + Change Preferences + ranked place cards.
 export default function RecommendationsPage() {
-  const { state } = useLocation();
-  const data = state?.plans ? state : readStored();
+  const { result } = useRecommendations();
 
-  if (!data) return <div className="mx-auto max-w-lg py-10"><EmptyState icon={Sparkles} title="No recommendations yet" text="Tell us what you like and we'll build your trip." action={<Link to="/plan" className="btn-primary">Plan a trip</Link>} /></div>;
+  if (!result) return <PageContainer size="narrow"><EmptyState icon={Sparkles} title="No recommendations yet" text="Tell us what you like and we'll build your trip." action={<Link to="/plan" className="btn-primary">Plan a trip</Link>} /></PageContainer>;
 
   return (
-    <div className="mx-auto max-w-[1390px] space-y-8 lg:px-[17px]">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between lg:mt-8">
-        <div>
-          <h1 className="flex items-center gap-3 text-3xl font-bold text-[#114e84] sm:text-4xl lg:text-[39px]"><Star className="h-8 w-8 fill-amber-300 text-amber-300" /> Top Destinations for You</h1>
-          <p className="mt-2 text-lg text-[#114e84] lg:text-xl">Based on your preferences and travel details</p>
-        </div>
-        <Link to="/plan" className="flex min-h-[46px] items-center gap-3 self-start rounded-xl bg-[#faf9ff] px-5 text-sm font-medium text-[#4f477e] shadow-soft hover:bg-white"><Pencil size={16} /> Change Preferences</Link>
-      </header>
-      {data.plans.length === 0 ? <EmptyState icon={SearchX} title="No matching trips" text="Try a different interest, budget or transport." action={<Link to="/plan" className="btn-primary">Change preferences</Link>} /> :
-        data.plans.map((p, i) => <PlanSection key={i} plan={p} index={i} total={data.plans.length} />)}
-    </div>
+    <PageContainer size="wide" gap="lg" className="lg:px-[17px]">
+      <PageHeader tone="deep" icon={Star} title="Top Destinations for You"
+        subtitle={`Based on your preferences${result.request ? ` — ${result.request.interests}, ${result.request.country}` : ""}`}
+        actions={<Link to="/plan" className="flex min-h-[46px] items-center gap-3 rounded-xl bg-[#faf9ff] px-5 text-sm font-medium text-[#4f477e] shadow-soft hover:bg-white"><Pencil size={16} /> Change Preferences</Link>} />
+      {result.plans.length === 0
+        ? <EmptyState icon={SearchX} title="No matching trips" text="Try a different interest, budget or transport." action={<Link to="/plan" className="btn-primary">Change preferences</Link>} />
+        : result.plans.map((p, i) => <PlanSection key={i} plan={p} index={i} total={result.plans.length} />)}
+    </PageContainer>
   );
 }

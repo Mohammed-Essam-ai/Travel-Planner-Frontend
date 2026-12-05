@@ -37,6 +37,7 @@ sent as `Authorization: Bearer …`, and refreshed automatically via
 | Plan a trip → results | `POST /recommendations/` |
 | Favourites | `GET /favourites/`, `POST/DELETE /favourites/{place_id}/` |
 | Form option lists | `GET /options/` (falls back to built-in lists if it errors) |
+| Country select (planner) | `GET /countries/` → `{ "countries": [...] }` (falls back to Egypt if it errors) |
 
 ### Screens and flow
 
@@ -67,15 +68,42 @@ Duration, travellers, dates and departure city were removed because the API does
 * `/options/` and `PUT /users/profile/` are documented as broken; errors are handled gracefully.
 * Login returns only tokens, so the email is unknown until you set it in Settings.
 
-## Structure
+## Architecture
 
 ```
 src/
-  components/ common, navbar, sidebar, destinations, trips, itinerary, forms
-  pages/      one file per route
-  layouts/    MainLayout (sidebar), AuthLayout
-  services/   apiClient + one service per API section
-  hooks/      useAuth, useFavorites, useOptions, useTrips
-  data/       optionDefaults (fallback lists only)
-  utils/      tokens, storage, places, trip, download
+  contexts/    global state (Provider components) – AppProviders.jsx wires them in order
+                 Toast → Auth → User → Options → Favorites → Trips → Recommendations
+  hooks/       thin consumers: useAuth, useUser, useOptions, useFavorites, useTrips,
+               useRecommendations, useToast  +  useAsync / usePlaces (data loading)
+  services/    API calls only (apiClient + one file per backend section) – no React
+  layouts/     AuthLayout · MainLayout · FocusLayout · PlanLayout (all use <Outlet/>)
+  components/  common (PageContainer, PageHeader, AsyncContent, Logo…), navbar (Navbar, UserMenu),
+               sidebar (Sidebar: "panel" / "floating"), footer, routing (ProtectedRoute, GuestRoute),
+               destinations, trips, itinerary, forms
+  pages/       one file per route – compose hooks + components, never call services directly
+  data/        navigation config, option fallbacks
+  utils/       tokens (JWT store with subscribe), storage, places, trip, download
 ```
+
+### What lives in global context (and what doesn't)
+
+| Context | Holds |
+|---|---|
+| `AuthContext` | signed-in user, access token, `isAuthenticated`, `loading`/`error` of sign-in/up, `signIn/signUp/signOut` |
+| `UserContext` | username/email/initial, lazily-loaded profile (bio, phone), `updateAccount`, `saveProfile` |
+| `OptionsContext` | form option lists from `/options/` (with fallbacks) |
+| `FavoritesContext` | favourites list + `toggle` (API-backed) |
+| `TripsContext` | saved trips shared by Home / My Trips / Recommendations / trip pages |
+| `RecommendationsContext` | latest generated plans (+ `generate`, loading, error), kept in sessionStorage |
+| `ToastContext` | notifications |
+
+Everything else (form fields, filters, open/closed menus, per-page fetches) stays in local state.
+
+### Routing
+
+`GuestRoute` (login/register) and `ProtectedRoute` (everything else) are layout routes wrapping the four
+layouts, so no layout repeats an auth check. Signing out, or a rejected refresh token, clears the token
+store, which `AuthContext` observes – the app then redirects to `/login` automatically.
+
+

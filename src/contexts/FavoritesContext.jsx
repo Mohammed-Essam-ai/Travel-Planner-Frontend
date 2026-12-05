@@ -1,30 +1,31 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useMemo, useState } from "react";
 import { getFavourites, addFavourite, removeFavourite } from "../services/favouritesService";
-import { useAuth } from "./useAuth";
-import { useToast } from "../components/common/Toast";
+import { useAuth } from "../hooks/useAuth";
+import { useToast } from "../hooks/useToast";
 
-const Ctx = createContext(null);
+export const FavoritesContext = createContext(null);
 
+// The user's favourite places (GET/POST/DELETE /favourites/…), shared by every heart button.
 export function FavoritesProvider({ children }) {
-  const { user } = useAuth();
+  const { isAuthenticated } = useAuth();
   const toast = useToast();
   const [items, setItems] = useState([]); // [{id, place, created_at}]
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    if (!user) { setItems([]); return; }
+    if (!isAuthenticated) { setItems([]); setError(""); return; }
     setLoading(true); setError("");
     try { setItems(await getFavourites()); } catch (e) { setError(e.message || "Couldn't load favourites."); }
     setLoading(false);
-  }, [user]);
+  }, [isAuthenticated]);
   useEffect(() => { load(); }, [load]);
 
-  const isFavorite = (placeId) => items.some((f) => f.place?.id === placeId);
+  const isFavorite = useCallback((placeId) => items.some((f) => f.place?.id === placeId), [items]);
 
-  // Adds/removes through the API; returns true if now a favourite.
-  const toggle = async (placeId, name = "Place") => {
-    const was = isFavorite(placeId);
+  // Adds/removes through the API; resolves to whether the place is a favourite afterwards.
+  const toggle = useCallback(async (placeId, name = "Place") => {
+    const was = items.some((f) => f.place?.id === placeId);
     try {
       if (was) {
         await removeFavourite(placeId);
@@ -40,8 +41,8 @@ export function FavoritesProvider({ children }) {
       toast(e.message || "Couldn't update favourites", "error");
       return was;
     }
-  };
-  return <Ctx.Provider value={{ items, loading, error, reload: load, isFavorite, toggle }}>{children}</Ctx.Provider>;
+  }, [items, toast]);
+
+  const value = useMemo(() => ({ items, loading, error, reload: load, isFavorite, toggle }), [items, loading, error, load, isFavorite, toggle]);
+  return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
 }
-export const useFavorites = () => useContext(Ctx);
-export default useFavorites;
