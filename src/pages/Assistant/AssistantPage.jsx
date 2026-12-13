@@ -842,23 +842,23 @@ const buildTripFromPlacesApi = async (recData, intent, userMessage, uiLang) => {
       const place = uniquePlaces[placeIdx];
 
       if (place) {
-        const label = `${place.attraction_name} (${place.attraction_city}, ${place.attraction_country}) – تذكرة ${place.ticket_price_egp} EGP`;
+        const labelEn = `${place.attraction_name} (${place.attraction_city}, ${place.attraction_country}) – Ticket ${place.ticket_price_egp} EGP`;
+        const labelAr = `${place.attraction_name} (${place.attraction_city}, ${place.attraction_country}) – تذكرة ${place.ticket_price_egp} EGP`;
         daySummaries.push(place.attraction_name);
         slots[slotKey] = {
           id: `d${d + 1}-${slotKey}`,
-          title: label,
-          titleAr: label,
+          title: labelEn,
+          titleAr: labelAr,
           isPrimaryHighlight: slotKey === 'afternoon'
         };
       } else {
-        const fallbackLabel = isArabicInput
-          ? `جولة حرة واستكشاف وسط مدينة ${destAr}`
-          : `Free walking tour & local exploration in ${destEn}`;
+        const fallbackLabelEn = `Free walking tour & local exploration in ${destEn}`;
+        const fallbackLabelAr = `جولة حرة واستكشاف وسط مدينة ${destAr}`;
         daySummaries.push(isArabicInput ? 'جولة حرة' : 'Free Tour');
         slots[slotKey] = {
           id: `d${d + 1}-${slotKey}`,
-          title: fallbackLabel,
-          titleAr: fallbackLabel,
+          title: fallbackLabelEn,
+          titleAr: fallbackLabelAr,
           isPrimaryHighlight: slotKey === 'afternoon'
         };
       }
@@ -874,14 +874,17 @@ const buildTripFromPlacesApi = async (recData, intent, userMessage, uiLang) => {
   }
 
   const extraPlaces = uniquePlaces.slice(totalDays * 3, totalDays * 3 + 4);
-  const similarAttractions = extraPlaces.map((p) => ({
-    id: `sim-${p.attraction_id}`,
-    title: p.attraction_name,
-    titleAr: p.attraction_name,
-    detail: `${p.attraction_city} · ${p.attraction_type} · ${p.ticket_price_egp} EGP`,
-    detailAr: `${p.attraction_city} · ${p.attraction_type} · ${p.ticket_price_egp} EGP`,
-    costDelta: 0
-  }));
+  const similarAttractions =
+    extraPlaces.length > 0
+      ? extraPlaces.map((p) => ({
+          id: `sim-${p.attraction_id}`,
+          title: p.attraction_name,
+          titleAr: p.attraction_name,
+          detail: `${p.attraction_city} · ${p.attraction_type} · Ticket ${p.ticket_price_egp} EGP`,
+          detailAr: `${p.attraction_city} · ${p.attraction_type} · تذكرة ${p.ticket_price_egp} EGP`,
+          costDelta: 0
+        }))
+      : intent.matchedCity?.similarAttractions || [];
 
   const weather = await fetchLiveOpenMeteoWeather(destEn);
   const mlEstimatedTotal = Math.round(Number(recData?.estimated_total_trip_egp || 0));
