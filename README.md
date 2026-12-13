@@ -1,109 +1,104 @@
-# TripMate – React Travel Planner
+# TripMate V2 – Travel Planner (React)
 
-Responsive travel planner built from the "Trip AI" Figma file and wired to the
-Travel Planner REST API.
-Stack: React 19 · Vite · JavaScript (JSX) · Tailwind CSS 3 · React Router DOM · Lucide React.
+A new version of the Travel Planner front end, built from the **TripMate V2 reference image (8 screens)** and the
+**Travel Planner API documentation**.
 
-## Run locally
+**Stack (only):** React · React Router DOM · Tailwind CSS (+ Vite as the build tool).
+Native `fetch`, inline-SVG icons, own toast – no UI, icon, state or HTTP libraries.
+
+## Setup
 
 ```bash
+cp .env.example .env      # API base URLs default to the production services
 npm install
-npm run dev        # http://localhost:5173
-npm run build      # production build in dist/
+npm run dev               # http://localhost:5173
+npm run build             # production build in dist/
 npm run preview
 ```
 
-## API configuration
+* **Development:** Vite proxies `/api/*` to `VITE_API_BASE_URL` and `/chat-api/*` to `VITE_CHAT_API_BASE_URL`, avoiding browser CORS during development.
+* **Production build:** calls both configured services directly – each backend must allow your site's origin (CORS).
+* Restart `npm run dev` after changing `.env`.
 
-Base URL: `https://travel-planner-backend-production-50620c95.up.railway.app`
+## Screens → routes
 
-* **Development:** the app calls `/api/*` and Vite proxies it to the backend (no CORS issues).
-* **Production build:** calls the Railway URL directly, so the backend must allow your
-  site's origin via CORS.
-* Override with `VITE_API_URL` (see `.env.example`).
-
-Auth is JWT: tokens are stored in `localStorage` ("Remember me") or `sessionStorage`,
-sent as `Authorization: Bearer …`, and refreshed automatically via
-`/users/token/refresh/` on a 401.
-
-## Endpoints used
-
-| UI | Endpoint |
+| Reference screen | Route |
 |---|---|
-| Register / Login | `POST /users/register/`, `POST /users/token/` |
-| Settings | `PUT /users/user/update/`, `GET/PUT /users/profile/` |
-| Home, Explore | `GET /places/top` |
-| Destination details | `GET /places/{id}` |
-| Plan a trip → results | `POST /recommendations/` |
-| Favourites | `GET /favourites/`, `POST/DELETE /favourites/{place_id}/` |
-| Form option lists | `GET /options/` (falls back to built-in lists if it errors) |
-| Country select (planner) | `GET /countries/` → `{ "countries": [...] }` (falls back to Egypt if it errors) |
+| 1 Login / Register (tabbed card) | `/login`, `/register` |
+| 2 Home dashboard | `/` |
+| 3 Explore | `/explore` (+ `/places/:id`) |
+| 4 Plan a Trip | `/plan` |
+| 5 Recommended destinations | `/recommendations` |
+| 6 Trip details / plan | `/recommendations/:index` (unsaved) · `/trips/:id` (saved) |
+| 7 Tour guides | `/guides` |
+| 8 AI assistant | `/assistant` |
+| *(in sidebar, no screenshot)* My Trips · Favorites · Settings | `/trips` · `/favorites` · `/settings` |
 
-### Screens and flow
+## API usage
 
-`/plan` → `POST /recommendations/` → **Top Destinations** (`/recommendations`, no sidebar) →
-**View full plan** = Figma pg 2 "Your Trip" (`/recommendations/:index`) → **Save Trip** stores it in
-My Trips → `/trips/:id` shows the same pg 2 layout for a saved trip.
-Day photos on pg 2 come from the plan's `selected_places[].image_url`. The API returns only a total
-cost, so the cost breakdown card is an approximate split (58/29/6.5/6.5 %, the Figma proportions).
+| UI | Endpoint | Auth |
+|---|---|---|
+| Login | `POST /users/token/` → `GET /users/me/` | – / JWT |
+| Register (with role) | `POST /users/register/` | – |
+| Token refresh (automatic on 401) | `POST /users/token/refresh/` | – |
+| Explore list, pagination, interest filter | `GET /places/?interest&page&page_size` | – |
+| Popular destinations | `GET /places/top/`, falling back to `GET /places/` sorted by rating (the docs say `/places/top/` is defective) | – |
+| Place details | `GET /places/{id}` | – |
+| Interest chips / tiles | `GET /interests/` | – |
+| Country select | `GET /countries/` | – |
+| Hearts, Favorites | `GET /favourites/`, `POST/DELETE /favourites/{place_id}/` | JWT |
+| Plan → recommendations | `POST /recommendations/` `{country, interests[], transportation, budget_level, trip_type, days}`; visibly falls back to Trip AI `POST /api/recommend-places` on server failure | – |
+| Selected itinerary + total cost | `POST /make-trip/` `{tour_guide_id, days: [{day, place_ids[]}]}` | – |
+| Guide profiles | `GET /users/tour-guides/` | – |
+| Saved trips | `POST /save-trip/`, `GET /get-trips/`, `GET /get-trip/{trip_id}/` | JWT |
+| AI Assistant chat | `POST /api/chat` on the separate chatbot service `{message, history?}` → `{reply, ...}` | – |
+| Settings | `PATCH /users/user/update/`, `/users/update-traveler-profile/`, `/users/update-tour-guide-profile/` | JWT |
 
-### Plan a Trip (`/plan`)
+The chatbot and backup recommender share `VITE_CHAT_API_BASE_URL`; its default is the Azure App Service used by the Trip AI chatbot repository. The fallback adapts its place records into the planner format and preserves attraction IDs for `POST /make-trip/`.
 
-Follows the "TripMate – Plan a trip" frame: floating sidebar, heading over the scenic photo
-(`src/assets/images/plan-bg.jpg`, built from the design image) and the Your Travel Preferences card.
-Trip Duration is not shown because the recommendations API has no such field; a Country field was added
-because the API requires it. "+ More" reveals the remaining interests; the optional budget defaults to Medium.
+Not used: `GET /` (health), `GET /options/` (documented as broken; the form's fixed choices are in `constants/trip.js`).
+Public endpoints never send the token. Protected ones send `Authorization: Bearer <access>`; on 401 the client refreshes once and retries;
+if the refresh token is rejected the session is cleared and the user is sent to `/login`.
 
-### Planner form = request template
+## Where the API can't support the UI (nothing is faked)
 
-`country`, `interests` (one), `transportation`, `budget_level`, `trip_type`.
-Duration, travellers, dates and departure city were removed because the API doesn't accept them
-(the plan's `duration_days` comes back in the response).
+| Reference feature | What the app does |
+|---|---|
+| Trips (save, list, edit, delete) | `GET /get-trips/` and `GET /get-trip/{id}/` load server-saved trips; `POST /make-trip/` calculates the final itinerary. New saves remain local because the documented `POST /save-trip/` currently fails for valid requests; edits/deletes are local-only. |
+| Tour Guides directory | Profiles load from `GET /users/tour-guides/`; filters and trip selection remain disabled because the response omits guide IDs. |
+| AI Assistant chat | Sends messages and the last four conversation turns to the separate chatbot API. Conversation history remains in the current page session; shortcut chips still open the planner with presets. |
+| Match %, "Best match", weather & packing, trip dates, place prices/review counts, "trips planned" counts | Not returned by an endpoint → **omitted**, never invented. |
+| Explore search | No search parameter → filters the loaded page only (the UI says so). |
+| Login by email | The token endpoint takes a **username** → field is labelled "Username". |
+| Google / Apple sign-in, Forgot password | No endpoints → toast explaining it isn't available. |
 
-### Known backend limitations the UI works around
+## Design system (sampled from the reference)
 
-* No endpoint lists places, so Explore shows `/places/top`; those entries have no `id`, so they
-  can't be favourited or opened. Places from recommendations (which have `place_id`) can.
-* No trips endpoints: "Save as trip" stores the recommended plan in `localStorage`.
-* `/options/` and `PUT /users/profile/` are documented as broken; errors are handled gracefully.
-* Login returns only tokens, so the email is unknown until you set it in Settings.
+Midnight `#12286e` · Nile Blue `#2450c8` · Indigo `#3b33c9` · Desert Sand `#e8a33d` · Verified Teal `#0b7a68` · Mist `#eef2fc`.
+Fonts: Plus Jakarta Sans (headings), Inter (body), Noto Sans Arabic. Tokens live in `tailwind.config.js`.
+Backgrounds differ on purpose: auth gradient (`.bg-auth`), app content (`.bg-app`), dark sidebar (`.bg-sidebar`), and the illustrated Plan hero.
+The reference uses flat illustrations instead of photos, so `PlaceImage` shows the API `image_url` and falls back to an illustration.
 
-## Architecture
+## Structure
 
 ```
 src/
-  contexts/    global state (Provider components) – AppProviders.jsx wires them in order
-                 Toast → Auth → User → Options → Favorites → Trips → Recommendations
-  hooks/       thin consumers: useAuth, useUser, useOptions, useFavorites, useTrips,
-               useRecommendations, useToast  +  useAsync / usePlaces (data loading)
-  services/    API calls only (apiClient + one file per backend section) – no React
-  layouts/     AuthLayout · MainLayout · FocusLayout · PlanLayout (all use <Outlet/>)
-  components/  common (PageContainer, PageHeader, AsyncContent, Logo…), navbar (Navbar, UserMenu),
-               sidebar (Sidebar: "panel" / "floating"), footer, routing (ProtectedRoute, GuestRoute),
-               destinations, trips, itinerary, forms
-  pages/       one file per route – compose hooks + components, never call services directly
-  data/        navigation config, option fallbacks
-  utils/       tokens (JWT store with subscribe), storage, places, trip, download
+  components/ common · layout · navigation · forms · cards · icons · art
+  pages/      Auth · Dashboard · Explore · PlaceDetails · TripPlanner · Recommendations · TripDetails · MyTrips
+              TourGuides · Assistant · SavedPlaces · Profile · NotFound
+  layouts/    AuthLayout · AppLayout          routes/  GuestRoute · ProtectedRoute
+  services/   api/client.js (fetch, JWT, refresh, errors) · ai/tripAiClient.js · auth · users · places · reference · favourites · recommendations · trips · assistant
+  context/    Toast · Auth · ReferenceData (countries, interests) · Favorites · Trips · Recommendations  (+ AppProviders)
+  hooks/      useAuth/useToast/… (context consumers) · useAsync · usePlaces · useAssistantChat · useDebouncedValue
+  utils/ constants/ assets/styles/
 ```
 
-### What lives in global context (and what doesn't)
+Global state is limited to what several screens share (session, favourites, trips, latest recommendations, reference lists, toasts);
+everything else is local component state. Pages never call `fetch` or services directly – they use hooks.
 
-| Context | Holds |
-|---|---|
-| `AuthContext` | signed-in user, access token, `isAuthenticated`, `loading`/`error` of sign-in/up, `signIn/signUp/signOut` |
-| `UserContext` | username/email/initial, lazily-loaded profile (bio, phone), `updateAccount`, `saveProfile` |
-| `OptionsContext` | form option lists from `/options/` (with fallbacks) |
-| `FavoritesContext` | favourites list + `toggle` (API-backed) |
-| `TripsContext` | saved trips shared by Home / My Trips / Recommendations / trip pages |
-| `RecommendationsContext` | latest generated plans (+ `generate`, loading, error), kept in sessionStorage |
-| `ToastContext` | notifications |
+## Assumptions to confirm with the backend team
 
-Everything else (form fields, filters, open/closed menus, per-page fetches) stays in local state.
-
-### Routing
-
-`GuestRoute` (login/register) and `ProtectedRoute` (everything else) are layout routes wrapping the four
-layouts, so no layout repeats an auth check. Signing out, or a rejected refresh token, clears the token
-store, which `AuthContext` observes – the app then redirects to `/login` automatically.
-
-
+1. `POST /recommendations/` returns `{days, count, itinerary: [{day, places: [...] }]}`. The app preserves each `place_id` and its day for `POST /make-trip/`.
+2. Requests follow the documented fields: recommendations include `country`, `interests`, `transportation`, `budget_level`, `trip_type`, and `days`. Interests use the exact stored codes from `GET /interests/`; finalization includes `tour_guide_id` and selected `place_ids` grouped by day.
+3. `tour_guide_id` is sent as `null` because the current UI has no guide-selection flow.
+4. `POST /make-trip/` returns detailed cost fields; the trip screen currently displays the total.

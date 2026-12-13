@@ -1,9 +1,8 @@
 import { useContext } from "react";
-import { FavoritesContext } from "../contexts/FavoritesContext";
+import { FavoritesContext } from "../context/FavoritesContext";
 
 export function useFavorites() {
   const ctx = useContext(FavoritesContext);
   if (!ctx) throw new Error("useFavorites must be used inside <FavoritesProvider>");
   return ctx;
 }
-export default useFavorites;

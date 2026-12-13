@@ -1,26 +1,30 @@
-import { Outlet, useLocation } from "react-router-dom";
-import { SmartImage } from "../components/common/Common";
-import { PlaneMark } from "../components/common/Logo";
+import { Outlet } from "react-router-dom";
+import Logo from "../components/common/Logo";
+import Icon from "../components/icons/Icon";
+import { DesertScene } from "../components/art/Scenes";
 
-const copy = {
-  login: { title: "Where do you want to go ?", text: "Login in to pick up your trip plans and favorite destination." },
-  register: { title: "Start planing your perfect trip", text: "Create an account and tell us what you like. We will build the trip for you." },
-};
-
-// Shared shell for Login / Register: brand panel (lg+) + centred form card. (Guarding is done by <GuestRoute>.)
+// Login / Register shell: diagonal blue gradient, brand story on the left (lg+), form card on the right.
 export default function AuthLayout() {
-  const c = copy[useLocation().pathname === "/register" ? "register" : "login"];
   return (
-    <div className="grid min-h-screen bg-gradient-to-b from-[#c3d6f5] to-[#3a72d6] lg:grid-cols-2 lg:p-2">
-      <section className="hidden flex-col px-12 py-16 lg:flex xl:px-16">
-        <div className="flex items-center gap-2 text-2xl font-bold text-brand-side"><PlaneMark className="h-7 w-7" color="#d946ef" /> TripMate</div>
-        <h1 className="mt-16 max-w-md text-5xl font-bold leading-tight text-brand-side">{c.title}</h1>
-        <p className="mt-6 max-w-md text-2xl text-brand-side">{c.text}</p>
-        <SmartImage src="https://images.unsplash.com/photo-1503177119275-0aa32b3a9368?w=700&q=70" gradient="linear-gradient(180deg,#5b8fd6,#e9c98a)" className="mt-12 h-80 w-80 rounded-full shadow-2xl" />
-      </section>
-      <section className="flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-lg rounded-[30px] bg-[#f8faff] p-6 shadow-2xl sm:p-10"><Outlet /></div>
-      </section>
+    <div className="bg-auth min-h-screen">
+      <div className="mx-auto grid min-h-screen max-w-[1240px] items-center gap-10 px-4 py-8 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:px-12">
+        <section className="hidden lg:block">
+          <Logo />
+          <h1 className="mt-14 max-w-md font-display text-[56px] font-extrabold leading-[1.05]">Where do you want to go?</h1>
+          <p className="mt-6 max-w-sm text-lg leading-relaxed text-[#2c3a6e]">Log in to pick up your trip plans and favorite destinations, or create an account in under a minute.</p>
+          <div className="relative mt-10 h-[330px] w-[290px]">
+            <div className="h-full w-full overflow-hidden rounded-t-[145px] rounded-b-[28px] shadow-pop"><DesertScene /></div>
+            <div className="absolute -right-24 top-10 flex items-center gap-2.5 rounded-2xl bg-white px-4 py-3 shadow-pop">
+              <Icon name="pin" className="h-5 w-5 text-indigo" />
+              <div><p className="text-sm font-bold text-ink">Giza, Egypt</p><p className="text-xs text-muted">Pyramids &amp; the Sphinx</p></div>
+            </div>
+          </div>
+        </section>
+        <section className="mx-auto w-full max-w-[480px]">
+          <div className="mb-6 flex justify-center lg:hidden"><Logo /></div>
+          <div className="rounded-[32px] border border-white/70 bg-white p-6 shadow-pop sm:p-9"><Outlet /></div>
+        </section>
+      </div>
     </div>
   );
 }

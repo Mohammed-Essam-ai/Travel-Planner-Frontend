@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { font-family: Inter, "Noto Sans Arabic", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-mist text-body antialiased; overflow-x: hidden; }
+  h1, h2, h3, h4 { font-family: "Plus Jakarta Sans", Inter, sans-serif; @apply text-ink; }
+  button { @apply cursor-pointer disabled:cursor-not-allowed; }
+  :focus-visible { @apply outline-none ring-2 ring-nile ring-offset-2 ring-offset-white; }
+}
+
+/* One background per page family – they intentionally differ (see design notes in README). */
+@layer components {
+  .bg-app     { background: linear-gradient(180deg, #f1f4fd 0%, #e7edfb 50%, #ccdaf6 100%); }
+  .bg-auth    { background: linear-gradient(135deg, #e5ebfc 0%, #a0bbf0 52%, #335ed4 100%); }
+  .bg-sidebar { background: linear-gradient(180deg, #1d3dae 0%, #12286f 100%); }
+  .card       { @apply rounded-card border border-[#e8ecf8] bg-white shadow-card; }
+  .thin-scroll { scrollbar-width: thin; scrollbar-color: #b6c4ee transparent; }
+}

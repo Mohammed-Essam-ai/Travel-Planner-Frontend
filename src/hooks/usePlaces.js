@@ -1,14 +1,13 @@
-import useAsync from "./useAsync";
-import { getTopPlaces, getPlaceById } from "../services/placesService";
-import { fromTop } from "../utils/places";
+import { useAsync } from "./useAsync";
+import { listPlaces, getPopularPlaces, getPlace } from "../services/places/placesService";
 
-// GET /places/top, normalised to the shared card shape.
-export function useTopPlaces() {
-  const { data, ...rest } = useAsync(async () => (await getTopPlaces()).map(fromTop), []);
-  return { places: data ?? [], ...rest };
-}
-// GET /places/{id}. `status` is the HTTP status of a failure (e.g. 404).
-export function usePlace(id) {
-  const { data, ...rest } = useAsync(() => getPlaceById(id), [id]);
-  return { place: data, ...rest };
-}
+// Data hooks over the places endpoints – pages never call services directly.
+// GET /places/?interest&page&page_size  -> { count, next, previous, results }
+export const usePlaces = ({ interest = null, page = 1, pageSize = 12 } = {}) =>
+  useAsync((signal) => listPlaces({ interest, page, pageSize, signal }), [interest, page, pageSize]);
+
+// "Popular destinations": /places/top, or /places/ sorted by rating when /places/top is broken.
+export const usePopularPlaces = (limit = 6) => useAsync(() => getPopularPlaces(limit), [limit]);
+
+// GET /places/{id}. `status` holds the HTTP status of a failure (e.g. 404).
+export const usePlace = (id) => useAsync((signal) => getPlace(id, signal), [id]);

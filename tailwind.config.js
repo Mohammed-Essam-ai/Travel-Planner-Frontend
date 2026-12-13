@@ -1,27 +1,34 @@
 /** @type {import('tailwindcss').Config} */
+// Tokens sampled from the TripMate V2 reference image.
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     extend: {
-      fontFamily: { sans: ["Inter", "system-ui", "sans-serif"] },
+      fontFamily: {
+        display: ['"Plus Jakarta Sans"', "Inter", "sans-serif"],
+        sans: ["Inter", '"Noto Sans Arabic"', "system-ui", "sans-serif"],
+        arabic: ['"Noto Sans Arabic"', "Inter", "sans-serif"],
+      },
       colors: {
-        brand: {
-          navy: "#183057",
-          ink: "#15172c",
-          deep: "#114e84",
-          blue: "#3271d7",
-          royal: "#2022b0",
-          indigo: "#4339c0",
-          sky: "#90c2ee",
-          mist: "#e6e6f7",
-          pale: "#d9e6fb",
-          side: "#2d62bb",
-        },
+        midnight: "#12286e",
+        nile: "#2450c8",
+        indigo: { DEFAULT: "#3b33c9", dark: "#2f28a8" },
+        sand: { DEFAULT: "#e8a33d", soft: "#fbe7be", ink: "#8a5a12" },
+        teal: { verified: "#0b7a68", soft: "#ddf3ec" },
+        mist: "#eef2fc",
+        ink: "#10204a",
+        body: "#2c3a6e",
+        muted: "#5d6b9c",
+        line: "#dfe5f7",
+        chip: "#e7ebfb",
+        side: { top: "#1d3dae", bottom: "#12286f" },
       },
       boxShadow: {
-        card: "0px 7px 16px rgba(87,74,148,0.16)",
-        soft: "0px 4px 12px rgba(51,51,89,0.13)",
+        card: "0 8px 24px -10px rgba(36,80,200,0.25)",
+        pop: "0 20px 50px -16px rgba(18,40,110,0.45)",
+        soft: "0 2px 8px rgba(36,80,200,0.12)",
       },
+      borderRadius: { card: "22px" },
     },
   },
   plugins: [],
